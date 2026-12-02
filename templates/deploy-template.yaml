@@ -1,0 +1,36 @@
+parameters:
+  - name: stageName
+    type: string
+  - name: displayName
+    type: string
+  - name: dependsOn
+    type: string
+  - name: artifactName
+    type: string
+  - name: azureServiceConnection
+    type: string
+  - name: appName
+    type: string
+
+stages:
+  - stage: ${{ parameters.stageName }}
+    displayName: ${{ parameters.displayName }}
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: succeeded()
+    jobs:
+      - job: DeployJar
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - download: current
+            artifact: ${{ parameters.artifactName }}
+
+          - task: AzureWebApp@1
+            displayName: Deploy JAR to Linux Web App
+            inputs:
+              azureSubscription: ${{ parameters.azureServiceConnection }}
+              appType: webAppLinux
+              appName: ${{ parameters.appName }}
+              package: $(Pipeline.Workspace)/${{ parameters.artifactName }}/app.jar
+              runtimeStack: 'JAVA|17-java17'
+              startUpCommand: 'java -jar /home/site/wwwroot/app.jar'

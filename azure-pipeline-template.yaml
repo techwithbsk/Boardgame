@@ -1,0 +1,30 @@
+trigger: none
+
+resources:
+  repositories:
+    - repository: buildTemplates
+      type: git
+      name: azureb1terra/build-templates
+      ref: refs/heads/main
+
+variables:
+  azureServiceConnection: terraform-spn
+  javaWebAppName: bsk-java-webapp
+
+stages:
+  - template: build-template.yaml@buildTemplates
+    parameters:
+      stageName: Build
+      displayName: Build and test JAR
+      artifactName: jar-package
+      pomFile: pom.xml
+      jdkVersion: '1.17'
+
+  - template: deploy-template.yaml@buildTemplates
+    parameters:
+      stageName: Deploy
+      displayName: Deploy JAR to Azure Web App
+      dependsOn: Build
+      artifactName: jar-package
+      azureServiceConnection: $(azureServiceConnection)
+      appName: $(javaWebAppName)

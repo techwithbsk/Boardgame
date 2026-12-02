@@ -1,0 +1,53 @@
+parameters:
+  - name: stageName
+    type: string
+  - name: displayName
+    type: string
+  - name: artifactName
+    type: string
+  - name: pomFile
+    type: string
+    default: pom.xml
+  - name: jdkVersion
+    type: string
+    default: '1.17'
+
+stages:
+  - stage: ${{ parameters.stageName }}
+    displayName: ${{ parameters.displayName }}
+    jobs:
+      - job: BuildJar
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+
+          - task: Maven@4
+            displayName: Build and test Java application
+            inputs:
+              mavenPomFile: ${{ parameters.pomFile }}
+              goals: clean verify
+              options: -B
+              publishJUnitResults: true
+              testResultsFiles: '**/surefire-reports/TEST-*.xml'
+              javaHomeOption: JDKVersion
+              jdkVersionOption: ${{ parameters.jdkVersion }}
+              mavenVersionOption: Default
+
+          - bash: |
+              set -eo pipefail
+              shopt -s nullglob
+              jars=(target/*.jar)
+              if [ "${#jars[@]}" -ne 1 ]; then
+                echo "Expected one executable JAR in target, found ${#jars[@]}." >&2
+                exit 1
+              fi
+              mkdir -p "$(Build.ArtifactStagingDirectory)/jar"
+              cp "${jars[0]}" "$(Build.ArtifactStagingDirectory)/jar/app.jar"
+            displayName: Stage executable JAR
+
+          - task: PublishPipelineArtifact@1
+            displayName: Publish JAR artifact
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)/jar
+              artifact: ${{ parameters.artifactName }}
